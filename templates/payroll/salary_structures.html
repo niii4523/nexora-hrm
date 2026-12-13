@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Salary Structures Configuration{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h3 fw-bold mb-1 text-dark">Employee Salary Structures</h1>
+    <p class="text-muted small mb-0">Manage individual compensation packages, Basic/HRA/Allowance splits, and PF/ESI compliance eligibility.</p>
+  </div>
+  <a href="{{ url_for('payroll_mgmt.payroll_dashboard') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i> Back to Payroll Runs
+  </a>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white py-3">
+    <span class="fw-semibold text-dark"><i class="bi bi-wallet2 me-2 text-primary"></i>Configured Employee CTC & Allowance Breakdowns</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>Employee</th>
+            <th>Department</th>
+            <th>Monthly CTC</th>
+            <th>Basic Salary</th>
+            <th>HRA</th>
+            <th>Conveyance</th>
+            <th>Special Allowance</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for emp in employees %}
+          <tr>
+            <td>
+              <div class="fw-semibold small">{{ emp.first_name }} {{ emp.last_name }}</div>
+              <small class="text-muted">{{ emp.employee_code }} · {{ emp.designation }}</small>
+            </td>
+            <td class="small">{{ emp.department }}</td>
+            <td class="fw-bold">₹ {{ (emp.salary or 0) | round(2) }}</td>
+            <td class="small">₹ {{ (emp.basic_salary or 0) | round(2) }}</td>
+            <td class="small">₹ {{ (emp.hra or 0) | round(2) }}</td>
+            <td class="small">₹ {{ (emp.conveyance or 0) | round(2) }}</td>
+            <td class="small">₹ {{ (emp.special_allowance or 0) | round(2) }}</td>
+            <td class="text-end">
+              {% if can_edit %}
+                <a href="{{ url_for('payroll_mgmt.edit_salary_structure', employee_id=emp.id) }}" class="btn btn-sm btn-outline-brand py-1 px-2" style="font-size: 0.75rem;">
+                  <i class="bi bi-pencil me-1"></i> Configure
+                </a>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

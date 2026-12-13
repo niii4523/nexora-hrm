@@ -1,0 +1,9 @@
+﻿venv/
+__pycache__/
+*.pyc
+.env
+backup_original/
+backup_pre_upgrade/
+hrm.db
+uploads/
+.vscode/

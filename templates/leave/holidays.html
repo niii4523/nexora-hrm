@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}Holiday Calendar{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h3 fw-bold mb-1 text-dark">Corporate & Gazetted Holiday Calendar</h1>
+    <p class="text-muted small mb-0">Official company schedule. Holidays are automatically factored into working leave calculations.</p>
+  </div>
+  <div class="d-flex gap-2">
+    {% if can_manage %}
+      <button type="button" class="btn btn-sm btn-brand" data-bs-toggle="modal" data-bs-target="#addHolidayModal">
+        <i class="bi bi-calendar-plus me-1"></i> Add Holiday
+      </button>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- HOLIDAYS LIST -->
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <span class="fw-semibold text-dark"><i class="bi bi-calendar3 me-2 text-danger"></i>Scheduled Holidays (Year {{ year }})</span>
+        <div class="d-flex gap-1">
+          <a href="{{ url_for('leave_mgmt.holidays', year=year-1) }}" class="btn btn-xs btn-outline-secondary py-0 px-2">&larr; {{ year-1 }}</a>
+          <span class="badge bg-light text-dark border align-self-center">{{ year }}</span>
+          <a href="{{ url_for('leave_mgmt.holidays', year=year+1) }}" class="btn btn-xs btn-outline-secondary py-0 px-2">{{ year+1 }} &rarr;</a>
+        </div>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover mb-0 align-middle">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Holiday Name</th>
+                <th>Type</th>
+                <th>Scope</th>
+                <th>Description</th>
+                {% if can_manage %}
+                  <th class="text-end">Actions</th>
+                {% endif %}
+              </tr>
+            </thead>
+            <tbody>
+            {% for h in holidays %}
+              <tr>
+                <td class="fw-bold font-monospace small">{{ h.holiday_date }}</td>
+                <td class="fw-semibold small">{{ h.name }}</td>
+                <td>
+                  {% if h.holiday_type == 'Public' %}
+                    <span class="badge bg-primary bg-opacity-10 text-primary">Public Gazetted</span>
+                  {% else %}
+                    <span class="badge bg-success bg-opacity-10 text-success">Company Holiday</span>
+                  {% endif %}
+                </td>
+                <td class="small text-muted">{{ h.department }} · {{ h.location }}</td>
+                <td class="small text-muted">{{ h.description or '—' }}</td>
+                {% if can_manage %}
+                  <td class="text-end">
+                    <form method="post" action="{{ url_for('leave_mgmt.delete_holiday', holiday_id=h.id) }}" class="d-inline"
+                          onsubmit="return confirm('Remove holiday {{ h.name }}?');">
+                      <button class="btn btn-sm btn-outline-danger py-1 px-2" style="font-size: 0.75rem;" title="Delete">
+                        <i class="bi bi-trash"></i>
+                      </button>
+                    </form>
+                  </td>
+                {% endif %}
+              </tr>
+            {% else %}
+              <tr><td colspan="{{ 6 if can_manage else 5 }}" class="text-center py-5 text-muted">No holidays scheduled for {{ year }}.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT COLUMN: MY APPROVED LEAVES SCHEDULE -->
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white py-3">
+        <span class="fw-semibold text-dark"><i class="bi bi-person-check me-2 text-success"></i>My Approved Leaves ({{ year }})</span>
+      </div>
+      <div class="card-body p-3">
+        {% if user_leaves %}
+          <ul class="list-group list-group-flush">
+            {% for l in user_leaves %}
+            <li class="list-group-item px-0 py-2">
+              <div class="d-flex justify-content-between align-items-center">
+                <span class="fw-semibold small">{{ l.leave_type }}</span>
+                <span class="badge bg-success bg-opacity-10 text-success">{{ l.days_count or 1 }} day(s)</span>
+              </div>
+              <small class="text-muted">{{ l.start_date }} to {{ l.end_date }}</small>
+            </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="text-center py-4 text-muted small">
+            <i class="bi bi-calendar-x fs-3 d-block text-secondary opacity-50 mb-1"></i>
+            You have no approved leaves scheduled for {{ year }}.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- CALENDAR LEGEND & RULES -->
+    <div class="card border-0 shadow-sm bg-light">
+      <div class="card-body p-3">
+        <h6 class="fw-bold small mb-2"><i class="bi bi-info-circle me-1 text-primary"></i> Leave Calculation Policy</h6>
+        <p class="small text-muted mb-1">
+          • All Gazetted and Company holidays falling within your leave date range are automatically excluded.
+        </p>
+        <p class="small text-muted mb-0">
+          • Configured weekly offs (Sundays) are never deducted from your leave entitlement balance.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if can_manage %}
+<!-- ADD HOLIDAY MODAL -->
+<div class="modal fade" id="addHolidayModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post">
+        <div class="modal-header">
+          <h5 class="modal-title fs-6 fw-bold">Add Holiday to Company Calendar</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Holiday Name *</label>
+            <input class="form-control form-control-sm" name="name" placeholder="e.g. Diwali / Republic Day" required>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Holiday Date *</label>
+              <input class="form-control form-control-sm" type="date" name="holiday_date" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Holiday Classification</label>
+              <select class="form-select form-select-sm" name="holiday_type">
+                <option value="Public">Public Gazetted Holiday</option>
+                <option value="Company">Company Holiday</option>
+                <option value="Regional">Regional Festival</option>
+              </select>
+            </div>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Department Scope</label>
+              <input class="form-control form-control-sm" name="department" value="All">
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Location Scope</label>
+              <input class="form-control form-control-sm" name="location" value="All">
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Description</label>
+            <textarea class="form-control form-control-sm" name="description" rows="2" placeholder="Celebration or statutory notice details..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-sm btn-brand">Save Holiday</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

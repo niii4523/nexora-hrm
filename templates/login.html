@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Sign In{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center" style="min-height: 75vh;">
+  <div class="col-11 col-sm-9 col-md-7 col-lg-5 col-xl-4">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4 p-sm-5">
+        <div class="text-center mb-4">
+          <div class="d-inline-flex align-items-center justify-content-center bg-brand text-white rounded-3 mb-3 p-3 shadow-sm" style="background-color: #0f4c5c;">
+            <i class="bi bi-shield-lock-fill fs-2 text-white"></i>
+          </div>
+          <h2 class="h4 fw-bold mb-1">Nexora HRM</h2>
+          <p class="text-muted small">Sign in to access your Human Resource portal</p>
+        </div>
+
+        <form method="post" action="{{ url_for('auth.login') }}">
+          <div class="mb-3">
+            <label class="form-label fw-semibold small" for="username">Username or Corporate ID</label>
+            <div class="input-group">
+              <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-person"></i></span>
+              <input class="form-control border-start-0" id="username" name="username" placeholder="e.g. admin or rahul" required autofocus autocomplete="username">
+            </div>
+          </div>
+
+          <div class="mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="form-label fw-semibold small mb-0" for="password">Password</label>
+            </div>
+            <div class="input-group">
+              <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-key"></i></span>
+              <input class="form-control border-start-0" id="password" name="password" type="password" placeholder="••••••••" required autocomplete="current-password">
+            </div>
+          </div>
+
+          <button class="btn btn-brand w-100 py-2 fw-semibold" type="submit">
+            <i class="bi bi-box-arrow-in-right me-1"></i> Sign In to Portal
+          </button>
+        </form>
+
+        <!-- Demo Accounts Quick Switcher -->
+        <div class="mt-4 pt-3 border-top">
+          <div class="text-center text-muted small fw-semibold mb-2">Demo Role Quick-Fill:</div>
+          <div class="d-flex flex-wrap gap-1 justify-content-center">
+            <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2" style="font-size: 0.72rem;" onclick="fillCreds('admin', 'Admin@123')">Super Admin</button>
+            <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2" style="font-size: 0.72rem;" onclick="fillCreds('hradmin', 'HrAdmin@123')">HR Head</button>
+            <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2" style="font-size: 0.72rem;" onclick="fillCreds('junior_hr', 'JuniorHr@123')">Junior HR</button>
+            <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2" style="font-size: 0.72rem;" onclick="fillCreds('dept_mgr', 'DeptMgr@123')">Dept Manager</button>
+            <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2" style="font-size: 0.72rem;" onclick="fillCreds('team_lead', 'TeamLead@123')">Team Lead</button>
+            <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2" style="font-size: 0.72rem;" onclick="fillCreds('finance', 'Finance@123')">Finance Admin</button>
+            <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2" style="font-size: 0.72rem;" onclick="fillCreds('rahul', 'Employee@123')">Employee</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function fillCreds(u, p) {
+    document.getElementById('username').value = u;
+    document.getElementById('password').value = p;
+  }
+</script>
+{% endblock %}

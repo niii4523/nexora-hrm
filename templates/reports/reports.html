@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% block title %}HR Analytics & Reports{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h3 fw-bold mb-1 text-dark">Workforce Analytics & Intelligence</h1>
+    <p class="text-muted small mb-0">Department distribution, attendance trends, leave analytics, and payroll expenditures.</p>
+  </div>
+  <div class="d-flex gap-2">
+    {% if can_export %}
+      <div class="dropdown">
+        <button class="btn btn-sm btn-outline-dark dropdown-toggle" type="button" data-bs-toggle="dropdown">
+          <i class="bi bi-download me-1"></i> Export Reports to CSV
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+          <li><a class="dropdown-item small" href="{{ url_for('reports_mgmt.export_csv_report', report_type='employees') }}"><i class="bi bi-people me-2"></i> Employees Dataset</a></li>
+          <li><a class="dropdown-item small" href="{{ url_for('reports_mgmt.export_csv_report', report_type='attendance') }}"><i class="bi bi-clock-history me-2"></i> Attendance Log</a></li>
+          <li><a class="dropdown-item small" href="{{ url_for('reports_mgmt.export_csv_report', report_type='leave') }}"><i class="bi bi-calendar2-check me-2"></i> Leave Requests Log</a></li>
+          {% if has_payroll_access %}
+            <li><a class="dropdown-item small" href="{{ url_for('reports_mgmt.export_csv_report', report_type='payroll') }}"><i class="bi bi-wallet2 me-2"></i> Payroll Ledger</a></li>
+          {% endif %}
+        </ul>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- SECTION 1: EMPLOYEE KPI STATS -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="stat-icon bg-primary bg-opacity-10 text-primary"><i class="bi bi-people"></i></div>
+      <div>
+        <div class="stat-val">{{ emp_data.total }}</div>
+        <div class="stat-label">Total Staff</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="stat-icon bg-success bg-opacity-10 text-success"><i class="bi bi-person-check"></i></div>
+      <div>
+        <div class="stat-val">{{ emp_data.active }}</div>
+        <div class="stat-label">Active Headcount</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="stat-icon bg-info bg-opacity-10 text-info"><i class="bi bi-person-plus"></i></div>
+      <div>
+        <div class="stat-val">{{ emp_data.new_joiners }}</div>
+        <div class="stat-label">Joiners This Year</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="stat-icon bg-danger bg-opacity-10 text-danger"><i class="bi bi-person-x"></i></div>
+      <div>
+        <div class="stat-val">{{ emp_data.resigned }}</div>
+        <div class="stat-label">Separated / Resigned</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SECTION 2: CHARTS ROW (Department Distribution & Attendance Rate) -->
+<div class="row g-4 mb-4">
+  <!-- DEPT DISTRIBUTION DONUT CHART -->
+  <div class="col-lg-5">
+    <div class="card h-100 border-0 shadow-sm">
+      <div class="card-header bg-white py-3">
+        <span class="fw-semibold text-dark"><i class="bi bi-pie-chart me-2 text-primary"></i>Department-Wise Distribution</span>
+      </div>
+      <div class="card-body p-4 d-flex align-items-center justify-content-center">
+        <div style="max-height: 280px; width: 100%;">
+          <canvas id="deptChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEAVE TYPES USAGE BAR CHART -->
+  <div class="col-lg-7">
+    <div class="card h-100 border-0 shadow-sm">
+      <div class="card-header bg-white py-3">
+        <span class="fw-semibold text-dark"><i class="bi bi-bar-chart me-2 text-success"></i>Leave Usage by Category (Days Approved)</span>
+      </div>
+      <div class="card-body p-4">
+        <div style="height: 280px;">
+          <canvas id="leaveChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if has_payroll_access and payroll_data %}
+<!-- SECTION 3: PAYROLL EXPENDITURE TRENDS -->
+<div class="card mb-4 border-0 shadow-sm">
+  <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+    <span class="fw-semibold text-dark"><i class="bi bi-graph-up me-2 text-brand"></i>Monthly Payroll Expenditure Trends (Year {{ year }})</span>
+    <span class="badge bg-light text-dark border">Total Net Disbursed: ₹ {{ payroll_data.total_net | round(2) }}</span>
+  </div>
+  <div class="card-body p-4">
+    <div style="height: 260px;">
+      <canvas id="payrollChart"></canvas>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- SECTION 4: DEPARTMENT BREAKDOWN TABLE -->
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white py-3">
+    <span class="fw-semibold text-dark"><i class="bi bi-table me-2 text-secondary"></i>Departmental Headcount & Leave Statistics</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>Department</th>
+            <th>Headcount</th>
+            <th>Leave Applications (Days)</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for d in emp_data.departments %}
+          <tr>
+            <td class="fw-semibold">{{ d.department }}</td>
+            <td><span class="badge bg-primary bg-opacity-10 text-primary">{{ d.count }} employees</span></td>
+            <td>
+              {% set found = namespace(days=0) %}
+              {% for ld in leave_data.by_department %}
+                {% if ld.department == d.department %}
+                  {% set found.days = ld.days_taken %}
+                {% endif %}
+              {% endfor %}
+              <span class="small fw-bold">{{ found.days }} day(s) taken</span>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 1. Department Distribution Chart
+  const deptLabels = [{% for d in emp_data.departments %}'{{ d.department }}',{% endfor %}];
+  const deptData = [{% for d in emp_data.departments %}{{ d.count }},{% endfor %}];
+
+  new Chart(document.getElementById('deptChart'), {
+    type: 'doughnut',
+    data: {
+      labels: deptLabels,
+      datasets: [{
+        data: deptData,
+        backgroundColor: ['#0f4c5c', '#fb8b24', '#e36414', '#5f0f40', '#0a3641', '#2ec4b6', '#3d5a80'],
+        borderWidth: 2,
+        borderColor: '#ffffff'
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+      }
+    }
+  });
+
+  // 2. Leave Usage by Category
+  const leaveLabels = [{% for lt in leave_data.by_type %}'{{ lt.leave_type }}',{% endfor %}];
+  const leaveDays = [{% for lt in leave_data.by_type %}{{ lt.total_days or 0 }},{% endfor %}];
+
+  new Chart(document.getElementById('leaveChart'), {
+    type: 'bar',
+    data: {
+      labels: leaveLabels,
+      datasets: [{
+        label: 'Approved Days Taken',
+        data: leaveDays,
+        backgroundColor: '#0f4c5c',
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+        x: { grid: { display: false } }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  {% if has_payroll_access and payroll_data %}
+  // 3. Payroll Expenditure Trends
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthData = Array(12).fill(0);
+  {% for pt in payroll_data.monthly_trends %}
+    if ({{ pt.month }} >= 1 && {{ pt.month }} <= 12) {
+      monthData[{{ pt.month }} - 1] = {{ pt.gross or 0 }};
+    }
+  {% endfor %}
+
+  new Chart(document.getElementById('payrollChart'), {
+    type: 'line',
+    data: {
+      labels: months,
+      datasets: [{
+        label: 'Gross Payroll Expense (₹)',
+        data: monthData,
+        borderColor: '#0f4c5c',
+        backgroundColor: 'rgba(15, 76, 92, 0.08)',
+        fill: true,
+        tension: 0.3,
+        pointBackgroundColor: '#0f4c5c'
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+  {% endif %}
+</script>
+{% endblock %}

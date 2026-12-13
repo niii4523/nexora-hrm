@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}My Monthly Payslips{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h3 fw-bold mb-1 text-dark">My Monthly Payslips</h1>
+    <p class="text-muted small mb-0">Access official electronic salary statements and download signed PDF payslips for tax and personal records.</p>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white py-3">
+    <span class="fw-semibold text-dark"><i class="bi bi-file-earmark-pdf me-2 text-primary"></i>Payslip Statements History</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>Period</th>
+            <th>Paid / LOP Days</th>
+            <th>Gross Salary</th>
+            <th>Total Deductions</th>
+            <th>Net Take-Home Pay</th>
+            <th>Disbursement Date</th>
+            <th>Status</th>
+            <th class="text-end">Download</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for r in records %}
+          <tr>
+            <td><strong class="fs-6 text-brand">Month {{ r.month }}/{{ r.year }}</strong></td>
+            <td class="small">{{ r.paid_days }} paid · <span class="text-danger">{{ r.loss_of_pay_days }} LOP</span></td>
+            <td class="small">₹ {{ r.gross_salary | round(2) }}</td>
+            <td class="small text-danger">₹ {{ r.total_deductions | round(2) }}</td>
+            <td class="fs-6 fw-bold text-success">₹ {{ r.net_salary | round(2) }}</td>
+            <td class="small text-muted">{{ r.payment_date or 'Processing' }}</td>
+            <td>
+              {% if r.status == 'Finalized' %}
+                <span class="badge bg-success bg-opacity-10 text-success">Finalized</span>
+              {% else %}
+                <span class="badge bg-warning bg-opacity-10 text-warning">Draft</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <a href="{{ url_for('payroll_mgmt.download_payslip_pdf', payroll_id=r.id) }}" class="btn btn-sm btn-brand py-1 px-3">
+                <i class="bi bi-file-earmark-pdf me-1"></i> PDF Payslip
+              </a>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="text-center py-5 text-muted">No monthly payslips have been generated for your profile yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

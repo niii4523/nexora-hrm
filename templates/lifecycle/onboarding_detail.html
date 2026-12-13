@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Onboarding Checklist - {{ record.first_name }} {{ record.last_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h3 fw-bold mb-1 text-dark">Onboarding Checklist: {{ record.first_name }} {{ record.last_name }}</h1>
+    <p class="text-muted small mb-0">{{ record.designation }} · {{ record.department }} · ID: <strong>{{ record.employee_code }}</strong></p>
+  </div>
+  <a href="{{ url_for('lifecycle_mgmt.onboarding_dashboard') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i> Back to Onboardings
+  </a>
+</div>
+
+<!-- OVERALL PROGRESS CARD -->
+<div class="card mb-4 border-0 shadow-sm bg-light">
+  <div class="card-body p-4">
+    <div class="row align-items-center g-3">
+      <div class="col-md-8">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold small text-dark">Overall Onboarding Program Completion</span>
+          <span class="fs-5 fw-bold text-brand">{{ record.progress_percent }}%</span>
+        </div>
+        <div class="progress mb-2" style="height: 10px;">
+          <div class="progress-bar bg-brand" role="progressbar" style="width: {{ record.progress_percent }}%;"></div>
+        </div>
+        <div class="text-muted small">
+          Status: <span class="badge bg-{{ 'success' if record.status == 'Completed' else 'warning' }} text-dark">{{ record.status }}</span> · 
+          Target Date: <strong>{{ record.target_date }}</strong> · 
+          Assigned HR Coordinator: <strong>{{ record.assigned_hr_name or 'General HR Team' }}</strong>
+        </div>
+      </div>
+      <div class="col-md-4 text-md-end">
+        <a href="{{ url_for('employees_mgmt.profile', id=record.employee_id) }}" class="btn btn-sm btn-outline-brand">
+          <i class="bi bi-person me-1"></i> View Full Profile
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CHECKLIST TASKS LIST -->
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white py-3">
+    <span class="fw-semibold text-dark"><i class="bi bi-card-checklist me-2 text-primary"></i>Standard 11-Step Onboarding Milestones</span>
+  </div>
+  <div class="card-body p-0">
+    <ul class="list-group list-group-flush">
+      {% for t in tasks %}
+      <li class="list-group-item p-3 d-flex flex-wrap justify-content-between align-items-center gap-3 {{ 'bg-light' if t.is_completed else '' }}">
+        <div class="d-flex align-items-start gap-3">
+          <div class="mt-1">
+            {% if t.is_completed %}
+              <i class="bi bi-check-circle-fill text-success fs-5"></i>
+            {% else %}
+              <i class="bi bi-circle text-muted fs-5"></i>
+            {% endif %}
+          </div>
+          <div>
+            <div class="fw-semibold small {{ 'text-decoration-line-through text-muted' if t.is_completed else 'text-dark' }}">
+              {{ loop.index }}. {{ t.task_name }}
+            </div>
+            <p class="text-muted small mb-1" style="font-size: 0.78rem;">{{ t.description }}</p>
+            <div class="d-flex gap-2 align-items-center" style="font-size: 0.72rem;">
+              <span class="badge bg-secondary bg-opacity-10 text-secondary border">{{ t.category }}</span>
+              {% if t.due_date %}
+                <span class="text-muted">Due: {{ t.due_date }}</span>
+              {% endif %}
+              {% if t.assigned_to_name %}
+                <span class="text-muted">Assigned: <strong>{{ t.assigned_to_name }}</strong></span>
+              {% endif %}
+              {% if t.is_completed and t.completed_at %}
+                <span class="text-success">Completed on {{ t.completed_at.split(' ')[0] }}</span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <div>
+          {% if can_edit %}
+          <form method="post" action="{{ url_for('lifecycle_mgmt.toggle_task', task_id=t.id) }}">
+            {% if t.is_completed %}
+              <input type="hidden" name="is_completed" value="0">
+              <button class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size: 0.75rem;" title="Reopen task">
+                Reopen
+              </button>
+            {% else %}
+              <input type="hidden" name="is_completed" value="1">
+              <button class="btn btn-sm btn-success py-1 px-3" style="font-size: 0.75rem;">
+                <i class="bi bi-check-lg me-1"></i> Mark Done
+              </button>
+            {% endif %}
+          </form>
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endblock %}

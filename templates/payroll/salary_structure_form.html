@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Configure Salary Structure{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <h1 class="h3 fw-bold mb-1">Configure Compensation Structure</h1>
+        <p class="text-muted small mb-0">For {{ ss.first_name }} {{ ss.last_name }} ({{ ss.employee_code }} · {{ ss.department }})</p>
+      </div>
+      <a href="{{ url_for('payroll_mgmt.list_salary_structures') }}" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i> Back to Structures
+      </a>
+    </div>
+
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <form method="post">
+          <!-- EARNINGS SPLIT -->
+          <h6 class="fw-bold text-brand border-bottom pb-2 mb-3">
+            <i class="bi bi-plus-circle me-1"></i> Monthly Earnings Components (₹)
+          </h6>
+          <div class="row g-3 mb-4">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold" for="basic_salary">Basic Salary *</label>
+              <input class="form-control" type="number" step="0.01" id="basic_salary" name="basic_salary" value="{{ ss.basic_salary }}" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold" for="hra">House Rent Allowance (HRA) *</label>
+              <input class="form-control" type="number" step="0.01" id="hra" name="hra" value="{{ ss.hra }}" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold" for="conveyance">Conveyance Allowance</label>
+              <input class="form-control" type="number" step="0.01" id="conveyance" name="conveyance" value="{{ ss.conveyance }}">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold" for="special_allowance">Special Allowance</label>
+              <input class="form-control" type="number" step="0.01" id="special_allowance" name="special_allowance" value="{{ ss.special_allowance }}">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold" for="other_earnings">Other Fixed Earnings</label>
+              <input class="form-control" type="number" step="0.01" id="other_earnings" name="other_earnings" value="{{ ss.other_earnings or 0 }}">
+            </div>
+          </div>
+
+          <!-- DEDUCTIONS & COMPLIANCE -->
+          <h6 class="fw-bold text-danger border-bottom pb-2 mb-3">
+            <i class="bi bi-dash-circle me-1"></i> Statutory Deductions & Tax Rules
+          </h6>
+          <div class="row g-3 mb-4">
+            <div class="col-md-6">
+              <div class="card p-3 bg-light border-0">
+                <div class="form-check form-switch mb-2">
+                  <input class="form-check-input" type="checkbox" id="pf_applicable" name="pf_applicable" {% if ss.pf_applicable %}checked{% endif %}>
+                  <label class="form-check-label small fw-semibold" for="pf_applicable">Provident Fund (PF) Applicable</label>
+                </div>
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text">Rate %</span>
+                  <input class="form-control" type="number" step="0.01" name="pf_rate" value="{{ ss.pf_rate or 12.0 }}">
+                  <span class="input-group-text">% of Basic</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-md-6">
+              <div class="card p-3 bg-light border-0">
+                <div class="form-check form-switch mb-2">
+                  <input class="form-check-input" type="checkbox" id="esi_applicable" name="esi_applicable" {% if ss.esi_applicable %}checked{% endif %}>
+                  <label class="form-check-label small fw-semibold" for="esi_applicable">ESI Coverage Applicable</label>
+                </div>
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text">Rate %</span>
+                  <input class="form-control" type="number" step="0.01" name="esi_rate" value="{{ ss.esi_rate or 0.75 }}">
+                  <span class="input-group-text">% of Gross</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold" for="professional_tax">Professional Tax (₹)</label>
+              <input class="form-control" type="number" step="0.01" id="professional_tax" name="professional_tax" value="{{ ss.professional_tax or 200.0 }}">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold" for="tds">TDS / Income Tax (₹)</label>
+              <input class="form-control" type="number" step="0.01" id="tds" name="tds" value="{{ ss.tds or 0.0 }}">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold" for="other_deductions">Other Fixed Deductions (₹)</label>
+              <input class="form-control" type="number" step="0.01" id="other_deductions" name="other_deductions" value="{{ ss.other_deductions or 0.0 }}">
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+            <a class="btn btn-outline-secondary" href="{{ url_for('payroll_mgmt.list_salary_structures') }}">Cancel</a>
+            <button class="btn btn-brand" type="submit">
+              <i class="bi bi-check2-circle me-1"></i> Update Salary Structure
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

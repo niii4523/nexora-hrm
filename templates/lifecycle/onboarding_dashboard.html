@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Employee Onboarding Management{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h3 fw-bold mb-1 text-dark">Employee Onboarding Program</h1>
+    <p class="text-muted small mb-0">Track new joiner checklists, task delegations to junior HR, document verifications, and asset handovers.</p>
+  </div>
+  <div class="d-flex gap-2">
+    {% if can_create and uninitiated %}
+      <button type="button" class="btn btn-sm btn-brand" data-bs-toggle="modal" data-bs-target="#initiateOnboardingModal">
+        <i class="bi bi-person-plus-fill me-1"></i> Initiate Onboarding
+      </button>
+    {% endif %}
+  </div>
+</div>
+
+<!-- FILTER STATUS BAR -->
+<div class="d-flex gap-2 mb-3">
+  <a href="{{ url_for('lifecycle_mgmt.onboarding_dashboard') }}" class="btn btn-sm {{ 'btn-dark' if not status_filter else 'btn-outline-secondary' }}">All Cycles</a>
+  <a href="{{ url_for('lifecycle_mgmt.onboarding_dashboard', status='In Progress') }}" class="btn btn-sm {{ 'btn-warning' if status_filter == 'In Progress' else 'btn-outline-warning text-dark' }}">In Progress</a>
+  <a href="{{ url_for('lifecycle_mgmt.onboarding_dashboard', status='Completed') }}" class="btn btn-sm {{ 'btn-success' if status_filter == 'Completed' else 'btn-outline-success' }}">Completed</a>
+</div>
+
+<!-- ONBOARDING PROGRESS CARDS/TABLE -->
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white py-3">
+    <span class="fw-semibold text-dark"><i class="bi bi-list-check me-2 text-primary"></i>Active Onboarding Programs ({{ records | length }})</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>New Joiner</th>
+            <th>Department / Designation</th>
+            <th>Joining Date</th>
+            <th>Target Deadline</th>
+            <th>Assigned HR Coordinator</th>
+            <th>Checklist Progress</th>
+            <th>Status</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for obr in records %}
+          <tr>
+            <td>
+              <div class="fw-semibold small">{{ obr.first_name }} {{ obr.last_name }}</div>
+              <small class="text-muted">{{ obr.employee_code }}</small>
+            </td>
+            <td>
+              <div class="small fw-semibold">{{ obr.designation }}</div>
+              <small class="text-muted">{{ obr.department }}</small>
+            </td>
+            <td class="small">{{ obr.date_of_joining }}</td>
+            <td class="small text-muted">{{ obr.target_date or '—' }}</td>
+            <td class="small">{{ obr.assigned_hr_username or 'Unassigned' }}</td>
+            <td style="min-width: 160px;">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="fw-bold small">{{ obr.progress_percent }}%</span>
+              </div>
+              <div class="progress" style="height: 6px;">
+                <div class="progress-bar bg-{{ 'success' if obr.progress_percent >= 100 else 'brand' }}" style="width: {{ obr.progress_percent }}%;"></div>
+              </div>
+            </td>
+            <td>
+              {% if obr.status == 'Completed' %}
+                <span class="badge bg-success bg-opacity-10 text-success">Completed</span>
+              {% else %}
+                <span class="badge bg-warning bg-opacity-10 text-warning">In Progress</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <a href="{{ url_for('lifecycle_mgmt.onboarding_detail', onboarding_id=obr.id) }}" class="btn btn-sm btn-outline-brand py-1 px-2" style="font-size: 0.78rem;">
+                Checklist Tasks &rarr;
+              </a>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="text-center py-5 text-muted">No onboarding records found.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% if can_create and uninitiated %}
+<!-- INITIATE ONBOARDING MODAL -->
+<div class="modal fade" id="initiateOnboardingModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fs-6 fw-bold">Initiate Candidate Onboarding</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small">Select an active employee who has not yet completed the 11-step onboarding program.</p>
+        <form method="post" id="initOnboardingForm" action="">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Select Employee *</label>
+            <select class="form-select form-select-sm" id="empSelect" required onchange="updateAction(this.value)">
+              <option value="">Select Candidate</option>
+              {% for u in uninitiated %}
+                <option value="{{ u.id }}">{{ u.first_name }} {{ u.last_name }} ({{ u.employee_code }} · {{ u.department }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Assign HR Coordinator</label>
+            <select class="form-select form-select-sm" name="assigned_hr_id">
+              <option value="">Assign to Me</option>
+              {% for hr in hr_users %}
+                <option value="{{ hr.id }}">{{ hr.username }} ({{ hr.role }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Target Completion Deadline</label>
+            <input class="form-control form-control-sm" type="date" name="target_date" value="{{ today_date }}">
+          </div>
+          <div class="modal-footer px-0 pb-0">
+            <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-sm btn-brand">Start Onboarding</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function updateAction(empId) {
+    if (empId) {
+      document.getElementById('initOnboardingForm').action = "/onboarding/initiate/" + empId;
+    }
+  }
+</script>
+{% endif %}
+{% endblock %}

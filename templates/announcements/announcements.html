@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Company Announcements{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h3 fw-bold mb-1 text-dark">Company Announcements & Notices</h1>
+    <p class="text-muted small mb-0">Internal communications, holiday schedules, corporate policies, and administrative broadcasts.</p>
+  </div>
+  <div class="d-flex gap-2">
+    {% if can_manage %}
+      <button type="button" class="btn btn-sm btn-brand" data-bs-toggle="modal" data-bs-target="#createAnnouncementModal">
+        <i class="bi bi-megaphone me-1"></i> Broadcast Announcement
+      </button>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ANNOUNCEMENTS LIST / CARDS -->
+<div class="row g-4">
+  {% for a in announcements %}
+  <div class="col-md-6 col-xl-4">
+    <div class="card h-100 border-0 shadow-sm">
+      <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <span class="badge bg-light text-secondary border">{{ a.category }}</span>
+        <div class="d-flex align-items-center gap-2">
+          {% if a.is_read is defined and not a.is_read %}
+            <span class="badge bg-danger rounded-pill" style="font-size: 0.65rem;">Unread</span>
+          {% endif %}
+          <small class="text-muted" style="font-size: 0.72rem;">{{ a.publish_date }}</small>
+        </div>
+      </div>
+      <div class="card-body p-4 d-flex flex-column">
+        <h5 class="fw-bold fs-6 text-dark mb-2">{{ a.title }}</h5>
+        <p class="text-muted small flex-grow-1" style="white-space: pre-line; line-height: 1.5;">{{ a.content }}</p>
+
+        {% if a.attachment_name %}
+        <div class="p-2 border rounded bg-light mb-3 d-flex justify-content-between align-items-center">
+          <div class="text-truncate small pe-2">
+            <i class="bi bi-paperclip text-primary me-1"></i>
+            <span class="fw-semibold">{{ a.attachment_name }}</span>
+          </div>
+          <a href="{{ url_for('announcements_mgmt.download_attachment', announcement_id=a.id) }}" class="btn btn-xs btn-outline-brand py-0 px-2" style="font-size: 0.72rem;">
+            Download
+          </a>
+        </div>
+        {% endif %}
+
+        <div class="d-flex justify-content-between align-items-center pt-3 border-top mt-auto" style="font-size: 0.75rem;">
+          <span class="text-muted">Target: <strong>{{ a.target_audience }}{% if a.target_department %} ({{ a.target_department }}){% endif %}</strong></span>
+          <div class="d-flex gap-1 align-items-center">
+            {% if a.is_read is defined and not a.is_read %}
+              <form method="post" action="{{ url_for('announcements_mgmt.read_announcement', announcement_id=a.id) }}" class="d-inline">
+                <button class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size: 0.72rem;">Mark read</button>
+              </form>
+            {% endif %}
+            {% if can_manage %}
+              <form method="post" action="{{ url_for('announcements_mgmt.remove_announcement', announcement_id=a.id) }}" class="d-inline"
+                    onsubmit="return confirm('Delete announcement {{ a.title }}?');">
+                <button class="btn btn-xs btn-outline-danger py-0 px-2" style="font-size: 0.72rem;">Delete</button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12">
+    <div class="card border-0 shadow-sm text-center py-5">
+      <i class="bi bi-bell-slash fs-1 text-secondary opacity-50 mb-2"></i>
+      <h6 class="text-muted">No active announcements for your department or role.</h6>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% if can_manage %}
+<!-- CREATE ANNOUNCEMENT MODAL -->
+<div class="modal fade" id="createAnnouncementModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('announcements_mgmt.create_announcement') }}" enctype="multipart/form-data">
+        <div class="modal-header">
+          <h5 class="modal-title fs-6 fw-bold">Broadcast Company Announcement</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Announcement Title *</label>
+            <input class="form-control form-control-sm" name="title" placeholder="e.g. Office Holiday Notice / Q4 Goal Setting" required>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Category</label>
+              <select class="form-select form-select-sm" name="category">
+                <option value="General">General</option>
+                <option value="Holiday Notice">Holiday Notice</option>
+                <option value="HR Notification">HR Notification</option>
+                <option value="Policy Update">Policy Update</option>
+                <option value="Internal Event">Internal Event</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Publish Date</label>
+              <input class="form-control form-control-sm" type="date" name="publish_date" value="{{ today_date }}" required>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Target Audience</label>
+            <select class="form-select form-select-sm" name="target_audience" id="audienceSelect" onchange="toggleAudience(this.value)">
+              <option value="All">All Employees Across Company</option>
+              <option value="Department">Specific Department Only</option>
+              <option value="Role">Specific Role Only</option>
+            </select>
+          </div>
+          <div class="mb-3 d-none" id="deptTargetDiv">
+            <label class="form-label small fw-semibold">Target Department</label>
+            <select class="form-select form-select-sm" name="target_department">
+              {% for d in departments %}
+                <option value="{{ d.department }}">{{ d.department }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3 d-none" id="roleTargetDiv">
+            <label class="form-label small fw-semibold">Target Role</label>
+            <select class="form-select form-select-sm" name="target_role">
+              {% for r in roles %}
+                <option value="{{ r.slug }}">{{ r.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Announcement Content *</label>
+            <textarea class="form-control form-control-sm" name="content" rows="4" placeholder="Detailed message, guidelines, or instructions..." required></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">File Attachment (Optional PDF, Document, Image)</label>
+            <input class="form-control form-control-sm" type="file" name="attachment">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-sm btn-brand">Broadcast Notice</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  function toggleAudience(val) {
+    document.getElementById('deptTargetDiv').classList.toggle('d-none', val !== 'Department');
+    document.getElementById('roleTargetDiv').classList.toggle('d-none', val !== 'Role');
+  }
+</script>
+{% endif %}
+{% endblock %}

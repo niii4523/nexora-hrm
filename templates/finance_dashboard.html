@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Finance & Payroll Management Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 fw-bold mb-1 text-dark">Finance & Compensation Hub</h1>
+    <p class="text-muted small mb-0">Monthly payroll runs, statutory deductions, salary structures, and financial compliance.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('payroll_mgmt.payroll_dashboard') }}" class="btn btn-sm btn-brand">
+      <i class="bi bi-play-circle me-1"></i> Process Payroll
+    </a>
+    <a href="{{ url_for('payroll_mgmt.list_salary_structures') }}" class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-wallet2 me-1"></i> Salary Structures
+    </a>
+  </div>
+</div>
+
+<!-- KPI Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="stat-icon bg-primary bg-opacity-10 text-primary"><i class="bi bi-cash"></i></div>
+      <div>
+        <div class="stat-val">₹ {{ (payroll_stats.total_gross or 0) | round(2) }}</div>
+        <div class="stat-label">Total Gross ({{ curr_month }}/{{ curr_year }})</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="stat-icon bg-danger bg-opacity-10 text-danger"><i class="bi bi-dash-circle"></i></div>
+      <div>
+        <div class="stat-val">₹ {{ (payroll_stats.total_deductions or 0) | round(2) }}</div>
+        <div class="stat-label">Total Deductions</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="stat-icon bg-success bg-opacity-10 text-success"><i class="bi bi-check-circle"></i></div>
+      <div>
+        <div class="stat-val">₹ {{ (payroll_stats.total_net or 0) | round(2) }}</div>
+        <div class="stat-label">Net Disbursed</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="stat-icon bg-warning bg-opacity-10 text-warning"><i class="bi bi-hourglass-split"></i></div>
+      <div>
+        <div class="stat-val">{{ payroll_stats.draft_count or 0 }} / {{ total_active_emps }}</div>
+        <div class="stat-label">Draft vs Total Active</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Payroll Runs Table -->
+<div class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-receipt me-2 text-primary"></i>Recent Payroll Records</span>
+    <a href="{{ url_for('payroll_mgmt.payroll_dashboard') }}" class="btn btn-xs btn-outline-secondary py-1 px-2" style="font-size: 0.78rem;">Open Payroll Runs</a>
+  </div>
+  <div class="card-body p-0">
+    {% if recent_payrolls %}
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Period</th>
+            <th>Employee</th>
+            <th>Department</th>
+            <th>Gross Pay</th>
+            <th>Deductions</th>
+            <th>Net Take-Home</th>
+            <th>Status</th>
+            <th class="text-end">Payslip</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for pr in recent_payrolls %}
+          <tr>
+            <td><span class="badge bg-light text-dark border">{{ pr.month }}/{{ pr.year }}</span></td>
+            <td>
+              <div class="fw-semibold small">{{ pr.first_name }} {{ pr.last_name }}</div>
+              <small class="text-muted">{{ pr.employee_code }}</small>
+            </td>
+            <td class="small">{{ pr.department }}</td>
+            <td class="small">₹ {{ pr.gross_salary | round(2) }}</td>
+            <td class="small text-danger">₹ {{ pr.total_deductions | round(2) }}</td>
+            <td class="small fw-bold text-success">₹ {{ pr.net_salary | round(2) }}</td>
+            <td>
+              {% if pr.status == 'Finalized' %}
+                <span class="badge bg-success bg-opacity-10 text-success">Finalized</span>
+              {% else %}
+                <span class="badge bg-warning bg-opacity-10 text-warning">Draft</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <a href="{{ url_for('payroll_mgmt.download_payslip_pdf', payroll_id=pr.id) }}" class="btn btn-sm btn-outline-brand py-1 px-2" style="font-size: 0.75rem;">
+                <i class="bi bi-download"></i> PDF
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-center py-5 text-muted small">No payroll records generated yet.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

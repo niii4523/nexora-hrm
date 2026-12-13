@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Create User' if mode == 'create' else 'Edit User' }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7 col-xl-6">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <h1 class="h3 fw-bold mb-1">{{ 'Create System User Account' if mode == 'create' else 'Edit User Account' }}</h1>
+        <p class="text-muted small mb-0">Define username, assign enterprise security role, link employee profile, and manage state.</p>
+      </div>
+      <a href="{{ url_for('users_mgmt.list_users') }}" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i> Back to Users
+      </a>
+    </div>
+
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <form method="post">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="username">Username / Login ID *</label>
+            <input class="form-control" id="username" name="username" value="{{ form.username or (user.username if user else '') }}" placeholder="e.g. jhr_sharma" {% if mode == 'edit' %}readonly{% endif %} required>
+            {% if mode == 'edit' %}<div class="form-text text-muted">Usernames cannot be changed once created.</div>{% endif %}
+          </div>
+
+          {% if mode == 'create' %}
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="password">Initial Password *</label>
+            <input class="form-control" id="password" name="password" type="password" placeholder="At least 6 characters" required minlength="6">
+          </div>
+          {% endif %}
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="role">Assign Security Role *</label>
+            <select class="form-select" id="role" name="role" required>
+              <option value="">Select Role</option>
+              {% for r in roles %}
+                <option value="{{ r.slug }}" {% if (user and user.role == r.slug) or (form and form.role == r.slug) %}selected{% endif %}>
+                  {{ r.name }} ({{ r.description }})
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="employee_id">Link to Employee Profile</label>
+            <select class="form-select" id="employee_id" name="employee_id">
+              <option value="">None (Administrative Service Account)</option>
+              {% for emp in employees %}
+                <option value="{{ emp.id }}" {% if (user and user.employee_id == emp.id) or (form and form.employee_id == emp.id|string) %}selected{% endif %}>
+                  {{ emp.first_name }} {{ emp.last_name }} ({{ emp.employee_code }} · {{ emp.department }})
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          {% if mode == 'edit' and managers %}
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="reporting_manager_id">Assign Reporting Manager</label>
+            <select class="form-select" id="reporting_manager_id" name="reporting_manager_id">
+              <option value="">None (Top-Level / Department Head)</option>
+              {% for m in managers %}
+                <option value="{{ m.id }}" {% if linked_emp and linked_emp.reporting_manager_id == m.id %}selected{% endif %}>
+                  {{ m.first_name }} {{ m.last_name }} ({{ m.designation }})
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          {% endif %}
+
+          <div class="mb-4">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="is_active" name="is_active" {% if (user and user.is_active) or (form and form.is_active) or mode == 'create' %}checked{% endif %}>
+              <label class="form-check-label small fw-semibold" for="is_active">
+                Account Active (Uncheck to temporarily suspend user login access)
+              </label>
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+            <a class="btn btn-outline-secondary" href="{{ url_for('users_mgmt.list_users') }}">Cancel</a>
+            <button class="btn btn-brand" type="submit">
+              <i class="bi bi-check2-circle me-1"></i> {{ 'Create Account' if mode == 'create' else 'Update User' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

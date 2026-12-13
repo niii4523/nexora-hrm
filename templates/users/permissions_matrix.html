@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Dynamic Permissions Matrix{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h3 fw-bold mb-1 text-dark">Dynamic Access Control Matrix</h1>
+    <p class="text-muted small mb-0">Configure dynamic permissions across system modules for entire roles or granular individual users.</p>
+  </div>
+  <a href="{{ url_for('users_mgmt.list_users') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-people me-1"></i> User Accounts
+  </a>
+</div>
+
+<!-- TARGET SELECTOR TABS -->
+<div class="card mb-4 border-0 shadow-sm">
+  <div class="card-body p-3">
+    <div class="row g-3 align-items-center">
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold text-muted mb-1">Select Security Role to Configure</label>
+        <div class="d-flex flex-wrap gap-1">
+          {% for r in roles %}
+            <a href="{{ url_for('users_mgmt.permissions_matrix', type='role', id=r.slug) }}"
+               class="btn btn-sm {{ 'btn-brand fw-bold' if (target_type == 'role' and target_id == r.slug) else 'btn-outline-secondary' }}">
+              {{ r.name }}
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold text-muted mb-1">Or Configure Custom Overrides for Individual User</label>
+        <select class="form-select form-select-sm" onchange="if(this.value) window.location.href='{{ url_for('users_mgmt.permissions_matrix') }}?type=user&id=' + this.value">
+          <option value="">Select User Account...</option>
+          {% for u in users %}
+            <option value="{{ u.id }}" {% if (target_type == 'user' and target_id == u.id|string) %}selected{% endif %}>
+              {{ u.username }} (Role: {{ u.role }})
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PERMISSIONS MATRIX FORM -->
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+    <div>
+      <span class="fw-bold text-dark">
+        <i class="bi bi-shield-check me-2 text-brand"></i>
+        Permissions for: <span class="badge bg-brand text-white fs-6">{{ target_id }}</span> ({{ target_type | upper }})
+      </span>
+      {% if target_id in ('super_admin', 'hr') %}
+        <small class="text-success ms-2"><i class="bi bi-info-circle"></i> Super Admin has permanent root authorization for all modules.</small>
+      {% endif %}
+    </div>
+  </div>
+  <div class="card-body p-0">
+    <form method="post">
+      <input type="hidden" name="target_type" value="{{ target_type }}">
+      <input type="hidden" name="target_id" value="{{ target_id }}">
+
+      <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+          <thead>
+            <tr>
+              <th style="min-width: 220px;">System Module</th>
+              {% for act in actions %}
+                <th class="text-center text-uppercase" style="width: 100px;">{{ act }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+          {% for m_key, m_name in modules %}
+            <tr>
+              <td>
+                <div class="fw-semibold small text-dark">{{ m_name }}</div>
+                <small class="text-muted font-monospace" style="font-size: 0.72rem;">{{ m_key }}</small>
+              </td>
+              {% for act in actions %}
+                {% set is_active = (m_key, act) in active_permissions %}
+                {% set is_revoked = (m_key, act) in user_revoked %}
+                <td class="text-center">
+                  {% if target_type == 'role' %}
+                    <div class="form-check d-flex justify-content-center">
+                      <input class="form-check-input" type="checkbox" name="perm_{{ m_key }}_{{ act }}" value="1"
+                             {% if is_active or target_id in ('super_admin', 'hr') %}checked{% endif %}
+                             {% if target_id in ('super_admin', 'hr') %}disabled{% endif %}>
+                    </div>
+                  {% else %}
+                    <!-- User override tri-state radio or select -->
+                    <select class="form-select form-select-sm px-1 py-0 text-center" style="font-size: 0.75rem;" name="perm_{{ m_key }}_{{ act }}">
+                      <option value="" {% if not is_revoked and not is_active %}selected{% endif %}>Inherit</option>
+                      <option value="grant" {% if is_active and not is_revoked %}selected{% endif %}>Grant</option>
+                      <option value="revoke" {% if is_revoked %}selected{% endif %}>Deny</option>
+                    </select>
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if target_id not in ('super_admin', 'hr') or target_type == 'user' %}
+      <div class="p-3 bg-light border-top d-flex justify-content-end gap-2">
+        <button type="submit" class="btn btn-brand btn-sm">
+          <i class="bi bi-save me-1"></i> Save Permissions Matrix
+        </button>
+      </div>
+      {% endif %}
+    </form>
+  </div>
+</div>
+{% endblock %}

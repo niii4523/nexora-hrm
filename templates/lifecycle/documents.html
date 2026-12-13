@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% block title %}Document Repository{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h3 fw-bold mb-1 text-dark">Centralized Document Repository</h1>
+    <p class="text-muted small mb-0">Secure storage for employment contracts, offer letters, credentials, and identity verification files.</p>
+  </div>
+  <div class="d-flex gap-2">
+    {% if can_upload %}
+      <button type="button" class="btn btn-sm btn-brand" data-bs-toggle="modal" data-bs-target="#uploadDocModal">
+        <i class="bi bi-cloud-arrow-up me-1"></i> Upload Document
+      </button>
+    {% endif %}
+  </div>
+</div>
+
+<!-- FILTERS -->
+<div class="card mb-4 border-0 shadow-sm">
+  <div class="card-body p-3">
+    <form class="row g-2 align-items-center" method="get">
+      <div class="col-md-4">
+        <div class="input-group input-group-sm">
+          <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-search"></i></span>
+          <input class="form-control border-start-0" name="q" value="{{ search }}" placeholder="Search documents or description...">
+        </div>
+      </div>
+      <div class="col-sm-4 col-md-3">
+        <select class="form-select form-select-sm" name="category" onchange="this.form.submit()">
+          <option value="">All Document Categories</option>
+          {% for cat in categories %}
+            <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% if can_view_all %}
+      <div class="col-sm-4 col-md-3">
+        <select class="form-select form-select-sm" name="employee_id" onchange="this.form.submit()">
+          <option value="">All Associated Employees</option>
+          {% for emp in employees %}
+            <option value="{{ emp.id }}" {% if selected_emp == emp.id %}selected{% endif %}>
+              {{ emp.first_name }} {{ emp.last_name }} ({{ emp.employee_code }})
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <div class="col-auto">
+        <button class="btn btn-sm btn-outline-secondary" type="submit">Filter</button>
+        {% if search or selected_category or selected_emp %}
+          <a class="btn btn-sm btn-link text-muted" href="{{ url_for('documents_mgmt.document_repository') }}">Reset</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- DOCUMENTS TABLE -->
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white py-3">
+    <span class="fw-semibold text-dark"><i class="bi bi-folder2-open me-2 text-primary"></i>Archived Employee Documents ({{ documents | length }})</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>Document Name</th>
+            <th>Category</th>
+            {% if can_view_all %}
+              <th>Associated Employee</th>
+            {% endif %}
+            <th>File Type / Size</th>
+            <th>Uploaded By</th>
+            <th>Date</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for doc in documents %}
+          <tr>
+            <td>
+              <div class="fw-semibold small">
+                <i class="bi bi-file-earmark-text me-1 text-primary"></i>
+                {{ doc.document_name }}
+              </div>
+              {% if doc.description %}
+                <small class="text-muted text-truncate d-block" style="max-width: 250px;">{{ doc.description }}</small>
+              {% endif %}
+            </td>
+            <td><span class="badge bg-light text-dark border">{{ doc.document_category }}</span></td>
+            {% if can_view_all %}
+              <td>
+                <div class="small fw-semibold">{{ doc.first_name }} {{ doc.last_name }}</div>
+                <small class="text-muted">{{ doc.employee_code }} · {{ doc.department }}</small>
+              </td>
+            {% endif %}
+            <td class="small text-muted font-monospace">
+              {{ doc.file_type | upper }} · {{ ((doc.file_size or 0) / 1024) | round(1) }} KB
+            </td>
+            <td class="small">{{ doc.uploader_username or 'System' }}</td>
+            <td class="small text-muted">{{ doc.uploaded_at.split(' ')[0] if doc.uploaded_at else '—' }}</td>
+            <td class="text-end text-nowrap">
+              <a href="{{ url_for('documents_mgmt.download_document', doc_id=doc.id) }}" class="btn btn-sm btn-outline-brand py-1 px-2" style="font-size: 0.75rem;" title="Download Safe Copy">
+                <i class="bi bi-download"></i> Download
+              </a>
+              {% if can_delete %}
+                <form method="post" action="{{ url_for('documents_mgmt.remove_document', doc_id=doc.id) }}" class="d-inline"
+                      onsubmit="return confirm('Permanently delete document {{ doc.document_name }}?');">
+                  <button class="btn btn-sm btn-outline-danger py-1 px-2" style="font-size: 0.75rem;" title="Delete Document">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="{{ 7 if can_view_all else 6 }}" class="text-center py-5 text-muted">No documents found matching criteria.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% if can_upload %}
+<!-- UPLOAD MODAL -->
+<div class="modal fade" id="uploadDocModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('documents_mgmt.upload_document') }}" enctype="multipart/form-data">
+        <div class="modal-header">
+          <h5 class="modal-title fs-6 fw-bold">Upload Employee Document</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          {% if can_view_all %}
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Target Employee *</label>
+            <select class="form-select form-select-sm" name="employee_id" required>
+              <option value="">Select Employee</option>
+              {% for emp in employees %}
+                <option value="{{ emp.id }}">{{ emp.first_name }} {{ emp.last_name }} ({{ emp.employee_code }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% else %}
+            <input type="hidden" name="employee_id" value="{{ current_user.employee_id }}">
+          {% endif %}
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Document Title / Name *</label>
+            <input class="form-control form-control-sm" name="document_name" placeholder="e.g. B.Tech Degree Certificate" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Document Classification *</label>
+            <select class="form-select form-select-sm" name="document_category" required>
+              {% for cat in categories %}
+                <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Select File * (PDF, PNG, JPG, DOCX up to 10MB)</label>
+            <input class="form-control form-control-sm" type="file" name="file" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Description / Notes</label>
+            <textarea class="form-control form-control-sm" name="description" rows="2" placeholder="Optional comments..."></textarea>
+          </div>
+          {% if can_view_all %}
+          <div class="form-check form-switch mb-2">
+            <input class="form-check-input" type="checkbox" id="is_confidential" name="is_confidential">
+            <label class="form-check-label small" for="is_confidential">Mark as confidential</label>
+          </div>
+          {% endif %}
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-sm btn-brand">Upload File</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

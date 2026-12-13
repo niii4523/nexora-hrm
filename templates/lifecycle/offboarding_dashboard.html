@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% block title %}Employee Offboarding & Exit Management{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h3 fw-bold mb-1 text-dark">Offboarding & Resignation Management</h1>
+    <p class="text-muted small mb-0">Manage resignations, notice periods, exit clearance, asset returns, and final settlement records without data deletion.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#submitResignationModal">
+      <i class="bi bi-box-arrow-right me-1"></i> Submit Resignation Request
+    </button>
+  </div>
+</div>
+
+<!-- FILTER STATUS -->
+<div class="d-flex gap-2 mb-3">
+  <a href="{{ url_for('lifecycle_mgmt.offboarding_dashboard') }}" class="btn btn-sm {{ 'btn-dark' if not status_filter else 'btn-outline-secondary' }}">All Exits</a>
+  <a href="{{ url_for('lifecycle_mgmt.offboarding_dashboard', status='Submitted') }}" class="btn btn-sm {{ 'btn-warning' if status_filter == 'Submitted' else 'btn-outline-warning text-dark' }}">Submitted</a>
+  <a href="{{ url_for('lifecycle_mgmt.offboarding_dashboard', status='HR Approved') }}" class="btn btn-sm {{ 'btn-info' if status_filter == 'HR Approved' else 'btn-outline-info text-dark' }}">HR Approved</a>
+  <a href="{{ url_for('lifecycle_mgmt.offboarding_dashboard', status='Completed') }}" class="btn btn-sm {{ 'btn-success' if status_filter == 'Completed' else 'btn-outline-success' }}">Completed Clearance</a>
+</div>
+
+<!-- OFFBOARDING RECORDS TABLE -->
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white py-3">
+    <span class="fw-semibold text-dark"><i class="bi bi-person-x me-2 text-danger"></i>Resignation & Separation Records ({{ records | length }})</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>Employee</th>
+            <th>Resignation Date</th>
+            <th>Last Working Day</th>
+            <th>Notice Period</th>
+            <th>Approvals</th>
+            <th>Clearance Checklist</th>
+            <th>Status</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for r in records %}
+          <tr>
+            <td>
+              <div class="fw-semibold small">{{ r.first_name }} {{ r.last_name }}</div>
+              <small class="text-muted">{{ r.employee_code }} · {{ r.department }}</small>
+            </td>
+            <td class="small">{{ r.resignation_date }}</td>
+            <td class="small fw-semibold text-danger">{{ r.last_working_day }}</td>
+            <td class="small">{{ r.notice_period_days }} days</td>
+            <td>
+              <div class="small">
+                <span>Mgr: <strong class="text-{{ 'success' if r.manager_approval == 'Approved' else ('danger' if r.manager_approval == 'Rejected' else 'warning') }}">{{ r.manager_approval }}</strong></span><br/>
+                <span>HR: <strong class="text-{{ 'success' if r.hr_approval == 'Approved' else ('danger' if r.hr_approval == 'Rejected' else 'warning') }}">{{ r.hr_approval }}</strong></span>
+              </div>
+            </td>
+            <td>
+              <div class="d-flex gap-1">
+                <span class="badge bg-{{ 'success' if r.exit_interview_conducted else 'light' }} text-{{ 'white' if r.exit_interview_conducted else 'muted' }} border" title="Exit Interview">Exit Interview</span>
+                <span class="badge bg-{{ 'success' if r.kt_completed else 'light' }} text-{{ 'white' if r.kt_completed else 'muted' }} border" title="Knowledge Transfer">KT</span>
+                <span class="badge bg-{{ 'success' if r.assets_returned else 'light' }} text-{{ 'white' if r.assets_returned else 'muted' }} border" title="Assets Returned">Assets</span>
+                <span class="badge bg-{{ 'success' if r.dues_cleared else 'light' }} text-{{ 'white' if r.dues_cleared else 'muted' }} border" title="Dues Cleared">Dues</span>
+              </div>
+            </td>
+            <td>
+              {% if r.status == 'Completed' %}
+                <span class="badge bg-success bg-opacity-10 text-success">Completed</span>
+              {% elif r.status == 'HR Approved' %}
+                <span class="badge bg-info bg-opacity-10 text-info">In Clearance</span>
+              {% else %}
+                <span class="badge bg-warning bg-opacity-10 text-warning">{{ r.status }}</span>
+              {% endif %}
+            </td>
+            <td class="text-end text-nowrap">
+              {% if can_approve and r.status != 'Completed' %}
+                <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2" style="font-size: 0.75rem;" data-bs-toggle="modal" data-bs-target="#reviewModal{{ r.id }}" title="Review Approvals">
+                  <i class="bi bi-check2-circle"></i> Review
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-success py-1 px-2" style="font-size: 0.75rem;" data-bs-toggle="modal" data-bs-target="#clearanceModal{{ r.id }}" title="Final Clearance">
+                  <i class="bi bi-shield-check"></i> Clearance
+                </button>
+              {% endif %}
+
+              <!-- REVIEW APPROVAL MODAL -->
+              <div class="modal fade" id="reviewModal{{ r.id }}" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered modal-sm text-start">
+                  <div class="modal-content">
+                    <form method="post" action="{{ url_for('lifecycle_mgmt.review_offboarding', offboarding_id=r.id) }}">
+                      <div class="modal-header py-2">
+                        <h6 class="modal-title fs-6">Review Resignation</h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                      </div>
+                      <div class="modal-body py-2">
+                        <p class="small text-muted mb-2"><strong>Reason:</strong> {{ r.reason }}</p>
+                        <div class="mb-2">
+                          <label class="form-label small fw-semibold">Action</label>
+                          <select class="form-select form-select-sm" name="action">
+                            <option value="Approved">Approve Resignation</option>
+                            <option value="Rejected">Reject / Retain</option>
+                          </select>
+                        </div>
+                        <div class="mb-2">
+                          <label class="form-label small fw-semibold">Remarks</label>
+                          <textarea class="form-control form-control-sm" name="remarks" rows="2" placeholder="Approval or discussion notes..."></textarea>
+                        </div>
+                      </div>
+                      <div class="modal-footer py-2">
+                        <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-sm btn-brand">Submit Decision</button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              </div>
+
+              <!-- FINAL CLEARANCE MODAL -->
+              <div class="modal fade" id="clearanceModal{{ r.id }}" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered text-start">
+                  <div class="modal-content">
+                    <form method="post" action="{{ url_for('lifecycle_mgmt.finalize_clearance', offboarding_id=r.id) }}">
+                      <div class="modal-header">
+                        <h6 class="modal-title fs-6 fw-bold">Final Settlement & Exit Clearance</h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                      </div>
+                      <div class="modal-body">
+                        <p class="small text-muted">Confirm asset handover, exit interview, and final dues settlement. The employee's record is marked Inactive/Resigned, preserving all employment history.</p>
+                        <div class="form-check mb-2">
+                          <input class="form-check-input" type="checkbox" name="kt_completed" id="ktCheck{{ r.id }}" checked>
+                          <label class="form-check-label small" for="ktCheck{{ r.id }}">Knowledge Transfer (KT) Completed</label>
+                        </div>
+                        <div class="form-check mb-2">
+                          <input class="form-check-input" type="checkbox" name="assets_returned" id="assetCheck{{ r.id }}" checked>
+                          <label class="form-check-label small" for="assetCheck{{ r.id }}">All Hardware, Laptop & Access Badges Returned</label>
+                        </div>
+                        <div class="form-check mb-2">
+                          <input class="form-check-input" type="checkbox" name="dues_cleared" id="duesCheck{{ r.id }}" checked>
+                          <label class="form-check-label small" for="duesCheck{{ r.id }}">Accounts / Final Salary Settlement Cleared</label>
+                        </div>
+                        <div class="form-check mb-3">
+                          <input class="form-check-input" type="checkbox" name="account_deactivated" id="deactCheck{{ r.id }}" checked>
+                          <label class="form-check-label small" for="deactCheck{{ r.id }}">Deactivate Login Account (Secure Session Lockout)</label>
+                        </div>
+                        <div class="mb-2">
+                          <label class="form-label small fw-semibold">Exit Interview Notes</label>
+                          <textarea class="form-control form-control-sm" name="exit_interview_notes" rows="2" placeholder="Feedback, reasons, future rehire eligibility..."></textarea>
+                        </div>
+                      </div>
+                      <div class="modal-footer">
+                        <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-sm btn-success">Complete Final Exit</button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              </div>
+
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="text-center py-5 text-muted">No separation records found.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUBMIT RESIGNATION MODAL -->
+<div class="modal fade" id="submitResignationModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('lifecycle_mgmt.submit_resignation_route') }}">
+        <div class="modal-header">
+          <h5 class="modal-title fs-6 fw-bold">Initiate Resignation Request</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          {% if current_user.role != 'employee' %}
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Target Employee *</label>
+            <select class="form-select form-select-sm" name="employee_id" required>
+              <option value="">Select Employee</option>
+              {% for emp in active_employees %}
+                <option value="{{ emp.id }}">{{ emp.first_name }} {{ emp.last_name }} ({{ emp.employee_code }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% endif %}
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Resignation Date *</label>
+              <input class="form-control form-control-sm" type="date" name="resignation_date" value="{{ today_date }}" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Notice Period (Days)</label>
+              <input class="form-control form-control-sm" type="number" name="notice_period_days" value="30" required>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Formal Reason / Justification *</label>
+            <textarea class="form-control form-control-sm" name="reason" rows="3" placeholder="State reason for resignation..." required></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-sm btn-danger">Submit Resignation</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
